@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Кастилия-Ла-Манча: Стеклянный шар Дон Кихота</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a1009;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #f7ead4;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1c1109;
+    }
+
+    canvas#scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Тёплая текстура книжной бумаги и лёгкая виньетка */
+    .paper-grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 32;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 31;
+      background: radial-gradient(circle at 50% 44%, transparent 55%, rgba(12, 6, 3, 0.65) 100%);
+    }
+
+    /* Верхние кнопки управления */
+    .top-controls {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      right: 12px;
+      z-index: 55;
+      display: flex;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 206, 144, 0.38);
+      background: rgba(30, 17, 9, 0.82);
+      backdrop-filter: blur(6px);
+      color: #f6dcb0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    .ctrl-btn.hidden {
+      display: none;
+    }
+
+    /* Этап 1: Пергаментный свиток с историей маршрута Дон Кихота */
+    #scrollModal {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(12, 7, 3, 0.56);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+
+    #scrollModal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .parchment {
+      position: relative;
+      width: 100%;
+      max-width: 356px;
+      padding: 24px 22px 20px;
+      border-radius: 16px;
+      background: linear-gradient(168deg, #f8ead0 0%, #e6cc9e 58%, #d2af78 100%);
+      color: #2b1709;
+      box-shadow:
+        0 24px 50px rgba(0, 0, 0, 0.68),
+        inset 0 0 0 2px rgba(124, 78, 34, 0.34),
+        inset 0 0 28px rgba(132, 86, 38, 0.24);
+      transform: translateY(16px) scale(0.96);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #scrollModal.open .parchment {
+      transform: translateY(0) scale(1);
+    }
+
+    .parchment-region {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #844b1c;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .parchment-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 23px;
+      line-height: 1.18;
+      font-weight: 700;
+      color: #261205;
+      margin: 0 0 10px;
+    }
+
+    .parchment-body {
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: #3a200e;
+      margin: 0 0 18px;
+    }
+
+    .seal-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #a23621 0%, #6f1d10 100%);
+      color: #fdf2de;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      box-shadow: 0 8px 18px rgba(111, 30, 17, 0.44), inset 0 1px 0 rgba(255, 224, 184, 0.32);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .seal-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Плавающая мини-панель действий над выделенной деталью */
+    #floatingObjectBar {
+      position: absolute;
+      z-index: 48;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(24, 13, 6, 0.94);
+      border: 1px solid rgba(246, 199, 110, 0.68);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+    }
+
+    #floatingObjectBar.visible {
+      display: flex;
+    }
+
+    .float-btn {
+      min-width: 34px;
+      height: 32px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(244, 206, 142, 0.2);
+      color: #fae7c5;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .float-btn:active {
+      transform: scale(0.92);
+    }
+
+    .float-btn.danger {
+      background: rgba(186, 52, 38, 0.45);
+      color: #ffd3cc;
+    }
+
+    /* Этап 2: Фиксированная нижняя сетка-лоток 5x2 без горизонтального скролла */
+    #workbenchDock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 8px calc(env(safe-area-inset-bottom) + 68px);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #workbenchDock.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .tools-grid {
+      width: 100%;
+      max-width: 440px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(2, 1fr);
+      gap: 6px;
+      padding: 7px;
+      border-radius: 18px;
+      background: rgba(24, 13, 6, 0.95);
+      border: 1px solid rgba(235, 192, 125, 0.38);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
+      touch-action: manipulation;
+    }
+
+    .tool-item {
+      position: relative;
+      height: 60px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(235, 192, 125, 0.25);
+      background: radial-gradient(circle at 50% 30%, rgba(88, 54, 27, 0.78), rgba(32, 18, 10, 0.98));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 2px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.18s ease;
+    }
+
+    .tool-item.selected {
+      border-color: #f6c76e;
+      box-shadow: 0 0 0 2px rgba(246, 199, 110, 0.42), inset 0 0 12px rgba(246, 199, 110, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .tool-item.locked {
+      opacity: 0.34;
+    }
+
+    .tool-item.done {
+      border-color: rgba(146, 207, 134, 0.52);
+    }
+
+    .tool-item svg {
+      width: 32px;
+      height: 32px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .tool-label {
+      margin-top: 2px;
+      font-size: 9px;
+      line-height: 1.05;
+      font-weight: 600;
+      color: #edd8b3;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      pointer-events: none;
+    }
+
+    .tool-badge {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: rgba(16, 9, 4, 0.88);
+      color: #f4cf86;
+      pointer-events: none;
+    }
+
+    .tool-badge.ok {
+      color: #9ee58f;
+    }
+
+    /* Этап 3: Финальная кнопка перехода в режим «в руках» и встряски */
+    #finalControls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 18px calc(env(safe-area-inset-bottom) + 68px);
+      z-index: 46;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    #shakeGlobeBtn {
+      pointer-events: auto;
+      padding: 13px 26px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 226, 168, 0.76);
+      background: linear-gradient(180deg, #cc8028 0%, #8e4b11 100%);
+      color: #fff8ea;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 241, 208, 0.45);
+      cursor: pointer;
+      display: none;
+      opacity: 0;
+      transform: translateY(14px) scale(0.95);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #shakeGlobeBtn.visible {
+      display: inline-flex;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    #shakeGlobeBtn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+    <div class="vignette"></div>
+    <div class="paper-grain"></div>
+
+    <div class="top-controls">
+      <button id="zoomBtn" class="ctrl-btn hidden" title="Масштаб" aria-label="Масштаб">🔍</button>
+      <button id="audioBtn" class="ctrl-btn" title="Звук" aria-label="Звук">🔊</button>
+      <button id="restartBtn" class="ctrl-btn" title="Заново" aria-label="Заново">↻</button>
+    </div>
+
+    <!-- Этап 1: Пергаментный свиток мастера -->
+    <div id="scrollModal">
+      <div class="parchment">
+        <div class="parchment-region">Кастилия-Ла-Манча</div>
+        <h1 class="parchment-title">Путь Дон Кихота и ветряные мельницы</h1>
+        <p class="parchment-body">
+          Среди золотистых песков и охристых холмов Ла-Манчи белые ветряные мельницы вращают крыльями на ветру — рыцарь Печального Образа направляет копьё навстречу великанам.
+        </p>
+        <button id="startBuildBtn" class="seal-btn">Начать сборку</button>
+      </div>
+    </div>
+
+    <!-- Компактная плавающая мини-панель действий над выделенной деталью -->
+    <div id="floatingObjectBar">
+      <button id="flipObjBtn" class="float-btn" title="Повернуть">↻</button>
+      <button id="spinBladesBtn" class="float-btn" title="Крутить лопасти">🌬</button>
+      <button id="removeObjBtn" class="float-btn danger" title="Убрать">✕</button>
+    </div>
+
+    <!-- Этап 2: Фиксированная сетка-лоток 5x2 -->
+    <div id="workbenchDock">
+      <div class="tools-grid" id="toolsGrid"></div>
+    </div>
+
+    <!-- Этап 3: Кнопка взятия шара в руки и встряски -->
+    <div id="finalControls">
+      <button id="shakeGlobeBtn">Взять в руки и потрясти</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+
+      const scrollModal = document.getElementById('scrollModal');
+      const startBuildBtn = document.getElementById('startBuildBtn');
+      const workbenchDock = document.getElementById('workbenchDock');
+      const toolsGrid = document.getElementById('toolsGrid');
+      const floatingObjectBar = document.getElementById('floatingObjectBar');
+      const flipObjBtn = document.getElementById('flipObjBtn');
+      const spinBladesBtn = document.getElementById('spinBladesBtn');
+      const removeObjBtn = document.getElementById('removeObjBtn');
+      const shakeGlobeBtn = document.getElementById('shakeGlobeBtn');
+      const zoomBtn = document.getElementById('zoomBtn');
+      const audioBtn = document.getElementById('audioBtn');
+      const restartBtn = document.getElementById('restartBtn');
+
+      let W = 0;
+      let H = 0;
+      let dpr = 1;
+
+      // Состояния игры:
+      // stage 1 = Вводный верстак мастерской ('scroll_closed' | 'scroll_open')
+      // stage 2 = Свободная пошаговая сборка на верстаке (без рук)
+      // stage 3 = Финал ('on_table' -> 'in_hands' со сменой ракурса и анатомическими руками)
+      let stage = 1;
+      let stage1Phase = 'scroll_closed';
+      let scrollLift = 0;
+
+      let stage3Mode = 'on_table';
+      let holdTransition = 0; // 0 = стоит на верстаке, 1 = поднят в руки под лёгким наклоном
+
+      // Параметры рабочей зоны 2.5D
+      let zoom = 1;
+      let targetZoom = 1;
+      let boardCenter = { x: 0, y: 0, rx: 145, ry: 84 };
+      let sphereCenter = { x: 0, y: 0, r: 145 };
+
+      // Шаг 1: Резной постамент и латунная табличка LA MANCHA
+      let activeTool = 'base';
+      let basePlaced = false;
+      let baseAnim = 0;
+      let plaquePlaced = false;
+      let plaqueAnim = 0;
+
+      // Песок и лопатка
+      const SAND_COLS = 18;
+      const SAND_ROWS = 12;
+      let sandGrid = new Float32Array(SAND_COLS * SAND_ROWS);
+      let sandSmooth = new Float32Array(SAND_COLS * SAND_ROWS);
+      let fallingSand = [];
+      let sandProgress = 0;
+      let smoothProgress = 0;
+
+      // Элементы сцены: 'road', 'tower', 'quixote', 'sancho', 'nature' (деревья и камни)
+      let items = [];
+      let selectedItemId = null;
+      let draggingItemId = null;
+      let dragOffset = { x: 0, y: 0 };
+      let dragStartScreen = { x: 0, y: 0 };
+      let didMoveDuringDrag = false;
+      let lastPointer = { x: 0, y: 0, active: false };
+      let isToolDrawing = false;
+
+      // Стеклянный купол
+      let domePlaced = false;
+      let domeDropAnim = 0;
+
+      // Встряска и золотистая спираль-вихрь
+      let shakePower = 0;
+      let stormPower = 0;
+      let lastShakeTs = 0;
+      let vortexParticles = [];
+
+      // Синтезированный Web Audio звук
+      let soundOn = true;
+      let actx = null;
+      let lastGrainSound = 0;
+
+      function playSound(kind) {
+        if (!soundOn) return;
+        try {
+          if (!actx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            actx = new AC();
+          }
+          if (actx.state === 'suspended') actx.resume();
+          const now = actx.currentTime;
+
+          if (kind === 'paper') {
+            const len = Math.floor(actx.sampleRate * 0.16);
+            const buf = actx.createBuffer(1, len, actx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.34));
+            const src = actx.createBufferSource();
+            src.buffer = buf;
+            const flt = actx.createBiquadFilter();
+            flt.type = 'bandpass';
+            flt.frequency.value = 1480;
+            const g = actx.createGain();
+            g.gain.setValueAtTime(0.14, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            src.connect(flt); flt.connect(g); g.connect(actx.destination);
+            src.start(now);
+          } else if (kind === 'wood') {
+            const osc = actx.createOscillator();
+            const g = actx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(98, now + 0.12);
+            g.gain.setValueAtTime(0.2, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(g); g.connect(actx.destination);
+            osc.start(now); osc.stop(now + 0.14);
+          } else if (kind === 'sand' || kind === 'scrape') {
+            if (now - lastGrainSound < 0.065) return;
+            lastGrainSound = now;
+            const len = Math.floor(actx.sampleRate * 0.07);
+            const buf = actx.createBuffer(1, len, actx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.65;
+            const src = actx.createBufferSource();
+            src.buffer = buf;
+            const flt = actx.createBiquadFilter();
+            flt.type = kind === 'sand' ? 'highpass' : 'bandpass';
+            flt.frequency.value = kind === 'sand' ? 2650 : 940;
+            const g = actx.createGain();
+            g.gain.setValueAtTime(kind === 'sand' ? 0.06 : 0.08, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            src.connect(flt); flt.connect(g); g.connect(actx.destination);
+            src.start(now);
+          } else if (kind === 'place') {
+            const osc = actx.createOscillator();
+            const g = actx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(360, now);
+            osc.frequency.exponentialRampToValueAtTime(540, now + 0.11);
+            g.gain.setValueAtTime(0.14, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(g); g.connect(actx.destination);
+            osc.start(now); osc.stop(now + 0.13);
+          } else if (kind === 'blades') {
+            const osc = actx.createOscillator();
+            const g = actx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+            g.gain.setValueAtTime(0.05, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+            osc.connect(g); g.connect(actx.destination);
+            osc.start(now); osc.stop(now + 0.2);
+          } else if (kind === 'glass') {
+            [784, 1175, 1568].forEach((f, idx) => {
+              const osc = actx.createOscillator();
+              const g = actx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(f, now + idx * 0.045);
+              g.gain.setValueAtTime(0.075, now + idx * 0.045);
+              g.gain.exponentialRampToValueAtTime(0.0008, now + 0.55 + idx * 0.05);
+              osc.connect(g); g.connect(actx.destination);
+              osc.start(now + idx * 0.045); osc.stop(now + 0.6 + idx * 0.05);
+            });
+          } else if (kind === 'wind') {
+            const len = Math.floor(actx.sampleRate * 0.78);
+            const buf = actx.createBuffer(1, len, actx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              const env = Math.sin((i / len) * Math.PI);
+              ch[i] = (Math.random() * 2 - 1) * env;
+            }
+            const src = actx.createBufferSource();
+            src.buffer = buf;
+            const flt = actx.createBiquadFilter();
+            flt.type = 'lowpass';
+            flt.frequency.setValueAtTime(250, now);
+            flt.frequency.exponentialRampToValueAtTime(980, now + 0.3);
+            flt.frequency.exponentialRampToValueAtTime(290, now + 0.78);
+            const g = actx.createGain();
+            g.gain.setValueAtTime(0.22, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+            src.connect(flt); flt.connect(g); g.connect(actx.destination);
+            src.start(now);
+          }
+        } catch (e) {}
+      }
+
+      function initVortex() {
+        vortexParticles = [];
+        for (let i = 0; i < 140; i++) {
+          vortexParticles.push({
+            angle: Math.random() * Math.PI * 2,
+            rad: 0.08 + Math.random() * 0.88,
+            yOff: (Math.random() - 0.5) * 1.48,
+            spiralPhase: Math.random() * Math.PI * 2,
+            speed: 1.9 + Math.random() * 2.8,
+            size: 1.3 + Math.random() * 2.4,
+            color: Math.random() > 0.32 ? '#f6cb75' : '#fff4d2',
+            alpha: 0.45 + Math.random() * 0.55
+          });
+        }
+      }
+
+      // 10 ячеек сетки 5 × 2
+      const TOOLS = [
+        { id: 'base', label: 'Основа' },
+        { id: 'sand', label: 'Песок' },
+        { id: 'spatula', label: 'Лопатка' },
+        { id: 'road', label: 'Дорога' },
+        { id: 'tower', label: 'Мельница' },
+        { id: 'blades', label: 'Лопасти' },
+        { id: 'quixote', label: 'Дон Кихот' },
+        { id: 'sancho', label: 'Санчо' },
+        { id: 'nature', label: 'Деревья' },
+        { id: 'dome', label: 'Купол' }
+      ];
+
+      function getToolSVG(id) {
+        switch (id) {
+          case 'base':
+            if (basePlaced && !plaquePlaced) {
+              return `<svg viewBox="0 0 48 48">
+                <rect x="7" y="16" width="34" height="16" rx="4" fill="#d9aa52" stroke="#472808" stroke-width="2"/>
+                <circle cx="10.5" cy="24" r="1.4" fill="#472808"/>
+                <circle cx="37.5" cy="24" r="1.4" fill="#472808"/>
+                <text x="24" y="26.5" text-anchor="middle" font-size="6" font-weight="700" fill="#2b1403">LA MANCHA</text>
+              </svg>`;
+            }
+            return `<svg viewBox="0 0 48 48">
+              <ellipse cx="24" cy="21" rx="17" ry="8" fill="#9c5c2a" stroke="#361806" stroke-width="2"/>
+              <path d="M7 21 L5 33 Q24 41 43 33 L41 21 Q24 29 7 21 Z" fill="#6e3a16" stroke="#361806" stroke-width="2"/>
+              <ellipse cx="24" cy="21" rx="13" ry="5.5" fill="#47240d"/>
+            </svg>`;
+          case 'sand':
+            return `<svg viewBox="0 0 48 48">
+              <path d="M16 14 Q24 10 32 14 L36 34 Q24 40 12 34 Z" fill="#c79b5b" stroke="#5b3b16" stroke-width="2"/>
+              <path d="M18 14 L24 18 L30 14" fill="none" stroke="#6f3718" stroke-width="2.2"/>
+              <circle cx="24" cy="26" r="4" fill="#f2c46d"/>
+              <path d="M24 38 L24 45 M21 41 L20 45 M27 41 L28 45" stroke="#f2c46d" stroke-width="2" stroke-linecap="round"/>
+            </svg>`;
+          case 'spatula':
+            return `<svg viewBox="0 0 48 48">
+              <path d="M12 36 L24 24" stroke="#6c3b18" stroke-width="4" stroke-linecap="round"/>
+              <path d="M22 22 L33 11 L39 17 L28 28 Z" fill="#e2b46b" stroke="#5b3516" stroke-width="2" stroke-linejoin="round"/>
+            </svg>`;
+          case 'road':
+            return `<svg viewBox="0 0 48 48">
+              <path d="M10 36 Q24 32 22 23 Q20 15 38 12" fill="none" stroke="#e9c178" stroke-width="7" stroke-linecap="round"/>
+              <path d="M10 36 Q24 32 22 23 Q20 15 38 12" fill="none" stroke="#8a5624" stroke-width="1.5" stroke-dasharray="3 3"/>
+            </svg>`;
+          case 'tower':
+            return `<svg viewBox="0 0 48 48">
+              <path d="M17 40 L19 19 L29 19 L31 40 Z" fill="#f7efe0" stroke="#543318" stroke-width="2"/>
+              <path d="M16 19 L24 9 L32 19 Z" fill="#8b4626" stroke="#3f1a0b" stroke-width="2"/>
+              <rect x="22" y="31" width="4" height="9" fill="#4f2912"/>
+            </svg>`;
+          case 'blades':
+            return `<svg viewBox="0 0 48 48">
+              <g stroke="#6b3e1b" stroke-width="2.6" stroke-linecap="round">
+                <line x1="11" y1="11" x2="37" y2="37"/>
+                <line x1="37" y1="11" x2="11" y2="37"/>
+              </g>
+              <circle cx="24" cy="24" r="4" fill="#e0a243" stroke="#4f2912" stroke-width="1.8"/>
+            </svg>`;
+          case 'quixote':
+            return `<svg viewBox="0 0 48 48">
+              <ellipse cx="22" cy="32" rx="10" ry="5.5" fill="#9a643c" stroke="#3f2412" stroke-width="1.8"/>
+              <rect x="19" y="17" width="7" height="11" rx="3" fill="#778596" stroke="#2c333c" stroke-width="1.6"/>
+              <circle cx="22" cy="13" r="3.6" fill="#efc39a"/>
+              <line x1="10" y1="23" x2="42" y2="18" stroke="#6c3b17" stroke-width="2.4" stroke-linecap="round"/>
+              <polygon points="43,18 37,16 37,20" fill="#e2ebf2"/>
+            </svg>`;
+          case 'sancho':
+            return `<svg viewBox="0 0 48 48">
+              <ellipse cx="24" cy="33" rx="9" ry="6" fill="#8e745c" stroke="#423020" stroke-width="1.8"/>
+              <circle cx="24" cy="24" r="5" fill="#8b4b24"/>
+              <circle cx="24" cy="17" r="3.5" fill="#efc39a"/>
+              <ellipse cx="24" cy="14.5" rx="7" ry="2" fill="#462b15"/>
+            </svg>`;
+          case 'nature':
+            return `<svg viewBox="0 0 48 48">
+              <path d="M21 37 L21 25 M23 37 L23 25" stroke="#5d381b" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="22" cy="20" r="9" fill="#63763b" stroke="#36441c" stroke-width="1.6"/>
+              <circle cx="16" cy="22" r="5.5" fill="#748848"/>
+              <circle cx="28" cy="22" r="5.5" fill="#546630"/>
+              <path d="M29 37 L33 30 L39 32 L41 37 Z" fill="#997b5d" stroke="#423020" stroke-width="1.5"/>
+            </svg>`;
+          case 'dome':
+            return `<svg viewBox="0 0 48 48">
+              <circle cx="24" cy="24" r="15" fill="rgba(195, 232, 246, 0.34)" stroke="#c5eafa" stroke-width="2.2"/>
+              <path d="M14 18 Q18 12 25 13" stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <circle cx="13" cy="23" r="1.6" fill="#ffffff"/>
+            </svg>`;
+          default:
+            return '';
+        }
+      }
+
+      function getCounts() {
+        const towers = items.filter((it) => it.type === 'tower');
+        const towersWithBlades = towers.filter((it) => it.hasBlades);
+        const roads = items.filter((it) => it.type === 'road');
+        const quixotes = items.filter((it) => it.type === 'quixote');
+        const sanchos = items.filter((it) => it.type === 'sancho');
+        const natures = items.filter((it) => it.type === 'nature');
+        return {
+          towers: towers.length,
+          towersWithBlades: towersWithBlades.length,
+          roads: roads.length,
+          quixotes: quixotes.length,
+          sanchos: sanchos.length,
+          natures: natures.length
+        };
+      }
+
+      function isDomeReady() {
+        const c = getCounts();
+        return (
+          basePlaced &&
+          plaquePlaced &&
+          sandProgress >= 0.45 &&
+          smoothProgress >= 0.35 &&
+          c.towersWithBlades >= 1 &&
+          c.quixotes >= 1
+        );
+      }
+
+      function renderToolsGrid() {
+        const c = getCounts();
+        const domeReady = isDomeReady();
+        const sandReady = basePlaced && plaquePlaced;
+        const decorReady = sandReady && smoothProgress >= 0.25;
+
+        toolsGrid.innerHTML = '';
+        TOOLS.forEach((tool) => {
+          const el = document.createElement('div');
+          el.className = 'tool-item';
+
+          let locked = false;
+          let done = false;
+          let badge = '';
+          let label = tool.label;
+
+          if (tool.id === 'base') {
+            done = basePlaced && plaquePlaced;
+            label = !basePlaced ? 'Основа' : !plaquePlaced ? 'Табличка' : 'Основа';
+            badge = done ? '✓' : basePlaced ? '1/2' : '';
+          } else if (tool.id === 'sand') {
+            locked = !sandReady || domePlaced;
+            done = sandProgress >= 0.45;
+            badge = sandReady ? Math.min(100, Math.round((sandProgress / 0.45) * 100)) + '%' : '';
+          } else if (tool.id === 'spatula') {
+            locked = !sandReady || sandProgress < 0.25 || domePlaced;
+            done = smoothProgress >= 0.35;
+            badge = sandReady && sandProgress >= 0.25 ? Math.min(100, Math.round((smoothProgress / 0.35) * 100)) + '%' : '';
+          } else if (tool.id === 'road') {
+            locked = !decorReady || domePlaced;
+            done = c.roads >= 1;
+            badge = c.roads > 0 ? '✓' : '';
+          } else if (tool.id === 'tower') {
+            locked = !decorReady || domePlaced;
+            done = c.towers >= 1;
+            badge = `${c.towers}/3`;
+          } else if (tool.id === 'blades') {
+            locked = c.towers === 0 || domePlaced;
+            done = c.towersWithBlades > 0 && c.towersWithBlades === c.towers;
+            badge = c.towers > 0 ? `${c.towersWithBlades}/${c.towers}` : '';
+          } else if (tool.id === 'quixote') {
+            locked = !decorReady || domePlaced;
+            done = c.quixotes >= 1;
+            badge = c.quixotes > 0 ? '✓' : '';
+          } else if (tool.id === 'sancho') {
+            locked = !decorReady || domePlaced;
+            done = c.sanchos >= 1;
+            badge = c.sanchos > 0 ? '✓' : '';
+          } else if (tool.id === 'nature') {
+            locked = !decorReady || domePlaced;
+            done = c.natures >= 1;
+            badge = c.natures > 0 ? `${c.natures}/4` : '';
+          } else if (tool.id === 'dome') {
+            locked = !domeReady && !domePlaced;
+            done = domePlaced;
+            badge = domePlaced ? '✓' : '';
+          }
+
+          if (locked) el.classList.add('locked');
+          if (done) el.classList.add('done');
+          if (activeTool === tool.id && !locked) el.classList.add('selected');
+
+          el.innerHTML = `
+            ${getToolSVG(tool.id)}
+            <div class="tool-label">${label}</div>
+            ${badge ? `<span class="tool-badge ${done ? 'ok' : ''}">${badge}</span>` : ''}
+          `;
+
+          el.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+          });
+
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (locked) return;
+
+            activeTool = tool.id;
+            selectedItemId = null;
+            updateFloatingBar();
+
+            if (tool.id === 'base') {
+              if (!basePlaced) {
+                placeBase();
+              } else if (!plaquePlaced) {
+                placePlaque();
+              }
+            } else if (tool.id === 'dome') {
+              if (!domePlaced && domeReady) {
+                placeDome();
+              }
+            } else {
+              playSound('place');
+            }
+            renderToolsGrid();
+          });
+
+          toolsGrid.appendChild(el);
+        });
+      }
+
+      function placeBase() {
+        basePlaced = true;
+        baseAnim = 0.02;
+        activeTool = 'base';
+        playSound('wood');
+        renderToolsGrid();
+      }
+
+      function placePlaque() {
+        plaquePlaced = true;
+        plaqueAnim = 0.02;
+        activeTool = 'sand';
+        playSound('place');
+        renderToolsGrid();
+      }
+
+      function placeDome() {
+        domePlaced = true;
+        domeDropAnim = 0.02;
+        selectedItemId = null;
+        updateFloatingBar();
+        playSound('glass');
+        renderToolsGrid();
+
+        targetZoom = 1;
+        setTimeout(() => {
+          stage = 3;
+          stage3Mode = 'on_table';
+          holdTransition = 0;
+          workbenchDock.classList.remove('visible');
+          zoomBtn.classList.add('hidden');
+          shakeGlobeBtn.textContent = 'Взять в руки и потрясти';
+          shakeGlobeBtn.classList.add('visible');
+        }, 620);
+      }
+
+      function updateFloatingBar() {
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it || domePlaced || stage !== 2) {
+          floatingObjectBar.classList.remove('visible');
+          return;
+        }
+        const pos = dishToScreen(it.nx, it.ny);
+        const topOffset =
+          it.type === 'tower'
+            ? 78 * zoom
+            : it.type === 'quixote'
+            ? 56 * zoom
+            : it.type === 'nature'
+            ? 52 * zoom
+            : 40 * zoom;
+        const clampedX = Math.max(68, Math.min(W - 68, pos.x));
+        const clampedY = Math.max(62, pos.y - topOffset);
+
+        floatingObjectBar.style.left = clampedX + 'px';
+        floatingObjectBar.style.top = clampedY + 'px';
+        floatingObjectBar.classList.add('visible');
+
+        flipObjBtn.style.display =
+          it.type === 'quixote' || it.type === 'sancho' || it.type === 'road' || it.type === 'nature'
+            ? 'inline-flex'
+            : 'none';
+        spinBladesBtn.style.display = it.type === 'tower' && it.hasBlades ? 'inline-flex' : 'none';
+      }
+
+      flipObjBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      flipObjBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it) return;
+        it.dir = (it.dir || 1) * -1;
+        playSound('place');
+      });
+
+      spinBladesBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      spinBladesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it || !it.hasBlades) return;
+        it.bladeVel = (it.bladeVel || 0) + 9.5;
+        playSound('blades');
+      });
+
+      removeObjBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      removeObjBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!selectedItemId) return;
+        items = items.filter((x) => x.id !== selectedItemId);
+        selectedItemId = null;
+        updateFloatingBar();
+        playSound('wood');
+        renderToolsGrid();
+      });
+
+      function screenToDish(sx, sy) {
+        const dx = (sx - boardCenter.x) / (boardCenter.rx * zoom);
+        const dy = (sy - boardCenter.y) / (boardCenter.ry * zoom);
+        return { nx: dx, ny: dy, dist: Math.hypot(dx, dy) };
+      }
+
+      function dishToScreen(nx, ny) {
+        return {
+          x: boardCenter.x + nx * boardCenter.rx * zoom,
+          y: boardCenter.y + ny * boardCenter.ry * zoom
+        };
+      }
+
+      function pourSandAt(nx, ny, sx, sy) {
+        if (!basePlaced || !plaquePlaced || domePlaced) return;
+        if (Math.hypot(nx, ny) > 0.96) return;
+
+        for (let i = 0; i < 6; i++) {
+          fallingSand.push({
+            x: sx + (Math.random() - 0.5) * 14,
+            y: sy - 58 + (Math.random() - 0.5) * 10,
+            tx: sx + (Math.random() - 0.5) * 18,
+            ty: sy + (Math.random() - 0.5) * 10,
+            life: 1,
+            size: 1.8 + Math.random() * 1.8
+          });
+        }
+
+        for (let r = 0; r < SAND_ROWS; r++) {
+          for (let c = 0; c < SAND_COLS; c++) {
+            const gx = ((c + 0.5) / SAND_COLS) * 2 - 1;
+            const gy = ((r + 0.5) / SAND_ROWS) * 2 - 1;
+            if (Math.hypot(gx, gy) > 0.96) continue;
+            const d = Math.hypot(gx - nx, gy - ny);
+            if (d < 0.34) {
+              const idx = r * SAND_COLS + c;
+              const add = (1 - d / 0.34) * 0.14;
+              sandGrid[idx] = Math.min(1, sandGrid[idx] + add);
+              sandSmooth[idx] = Math.max(0, sandSmooth[idx] - add * 0.45);
+            }
+          }
+        }
+
+        recalcSandMetrics();
+        playSound('sand');
+      }
+
+      function smoothSandAt(nx, ny) {
+        if (!basePlaced || !plaquePlaced || domePlaced) return;
+        if (Math.hypot(nx, ny) > 0.96) return;
+
+        let touched = false;
+        for (let r = 0; r < SAND_ROWS; r++) {
+          for (let c = 0; c < SAND_COLS; c++) {
+            const gx = ((c + 0.5) / SAND_COLS) * 2 - 1;
+            const gy = ((r + 0.5) / SAND_ROWS) * 2 - 1;
+            if (Math.hypot(gx, gy) > 0.96) continue;
+            const d = Math.hypot(gx - nx, gy - ny);
+            if (d < 0.38) {
+              const idx = r * SAND_COLS + c;
+              if (sandGrid[idx] > 0.15) {
+                sandSmooth[idx] = Math.min(1, sandSmooth[idx] + (1 - d / 0.38) * 0.22);
+                sandGrid[idx] += (0.68 - sandGrid[idx]) * 0.15;
+                touched = true;
+              }
+            }
+          }
+        }
+        if (touched) {
+          recalcSandMetrics();
+          playSound('scrape');
+        }
+      }
+
+      function recalcSandMetrics() {
+        let valid = 0;
+        let fillSum = 0;
+        let smoothSum = 0;
+        for (let r = 0; r < SAND_ROWS; r++) {
+          for (let c = 0; c < SAND_COLS; c++) {
+            const gx = ((c + 0.5) / SAND_COLS) * 2 - 1;
+            const gy = ((r + 0.5) / SAND_ROWS) * 2 - 1;
+            if (Math.hypot(gx, gy) <= 0.92) {
+              valid++;
+              const idx = r * SAND_COLS + c;
+              fillSum += Math.min(1, sandGrid[idx] / 0.65);
+              if (sandGrid[idx] > 0.25) {
+                smoothSum += sandSmooth[idx];
+              }
+            }
+          }
+        }
+        const prevSand = sandProgress;
+        const prevSmooth = smoothProgress;
+        sandProgress = valid > 0 ? fillSum / valid : 0;
+        smoothProgress = valid > 0 ? smoothSum / valid : 0;
+
+        if (
+          Math.floor(sandProgress * 10) !== Math.floor(prevSand * 10) ||
+          Math.floor(smoothProgress * 10) !== Math.floor(prevSmooth * 10)
+        ) {
+          renderToolsGrid();
+        }
+      }
+
+      function clampInsideDish(nx, ny, maxR = 0.8) {
+        const d = Math.hypot(nx, ny);
+        if (d <= maxR) return { nx, ny };
+        return { nx: (nx / d) * maxR, ny: (ny / d) * maxR };
+      }
+
+      function canPlaceAt(nx, ny, ignoreId, minSpacing = 0.14) {
+        if (Math.hypot(nx, ny) > 0.88) return false;
+        for (const it of items) {
+          if (it.id === ignoreId || it.type === 'road') continue;
+          if (Math.hypot(it.nx - nx, it.ny - ny) < minSpacing) return false;
+        }
+        return true;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const x = e.clientX;
+        const y = e.clientY;
+        lastPointer = { x, y, active: true };
+
+        // ЭТАП 1: Вводный стол мастерской
+        if (stage === 1) {
+          if (stage1Phase === 'scroll_closed') {
+            playSound('paper');
+            stage1Phase = 'scroll_open';
+            setTimeout(() => {
+              if (stage1Phase === 'scroll_open') scrollModal.classList.add('open');
+            }, 180);
+          }
+          return;
+        }
+
+        // ЭТАП 3: Встряска готового шара в руках
+        if (stage === 3) {
+          if (Math.hypot(x - sphereCenter.x, y - sphereCenter.y) <= sphereCenter.r * 1.48) {
+            if (stage3Mode === 'on_table') {
+              stage3Mode = 'in_hands';
+              shakeGlobeBtn.textContent = 'Потрясти шар';
+            }
+            triggerGlobeShake();
+          }
+          return;
+        }
+
+        // ЭТАП 2: Свободная пошаговая сборка на верстаке
+        const pt = screenToDish(x, y);
+
+        if (!basePlaced) {
+          if (pt.dist <= 1.2) placeBase();
+          return;
+        }
+
+        if (!plaquePlaced) {
+          if (pt.dist <= 1.25) placePlaque();
+          return;
+        }
+
+        if (domePlaced) return;
+
+        if (activeTool === 'sand') {
+          isToolDrawing = true;
+          pourSandAt(pt.nx, pt.ny, x, y);
+          return;
+        }
+
+        if (activeTool === 'spatula') {
+          isToolDrawing = true;
+          smoothSandAt(pt.nx, pt.ny);
+          return;
+        }
+
+        const counts = getCounts();
+        const isSpawnTool = ['tower', 'road', 'quixote', 'sancho', 'nature'].includes(activeTool);
+        const canSpawnMore =
+          smoothProgress >= 0.25 &&
+          isSpawnTool &&
+          !(activeTool === 'tower' && counts.towers >= 3) &&
+          !(activeTool === 'road' && counts.roads >= 1) &&
+          !(activeTool === 'quixote' && counts.quixotes >= 1) &&
+          !(activeTool === 'sancho' && counts.sanchos >= 1) &&
+          !(activeTool === 'nature' && counts.natures >= 4);
+
+        // Проверяем попадание по уже стоящей детали на сцене (повторный выбор + свободное перетаскивание)
+        let hitItem = null;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          const centerOffsetY =
+            it.type === 'tower' ? -0.14 : it.type === 'quixote' ? -0.07 : it.type === 'nature' ? -0.06 : 0;
+          const hitR = it.type === 'road' ? 0.24 : 0.2;
+          if (Math.hypot(it.nx - pt.nx, it.ny + centerOffsetY - pt.ny) <= hitR) {
+            hitItem = it;
+            break;
+          }
+        }
+
+        if (activeTool === 'blades') {
+          const towers = items.filter((it) => it.type === 'tower');
+          let nearest = null;
+          let bestD = 0.44;
+          towers.forEach((tw) => {
+            const d = Math.hypot(tw.nx - pt.nx, tw.ny - 0.12 - pt.ny);
+            if (d < bestD) {
+              bestD = d;
+              nearest = tw;
+            }
+          });
+          if (nearest) {
+            if (!nearest.hasBlades) {
+              nearest.hasBlades = true;
+              nearest.bladeAngle = 0.35;
+              nearest.bladeVel = 7.5;
+              playSound('place');
+              renderToolsGrid();
+            } else {
+              nearest.bladeVel = (nearest.bladeVel || 0) + 9.5;
+              playSound('blades');
+            }
+            selectedItemId = nearest.id;
+            updateFloatingBar();
+            return;
+          }
+        }
+
+        if (hitItem) {
+          selectedItemId = hitItem.id;
+          draggingItemId = hitItem.id;
+          dragOffset = { x: hitItem.nx - pt.nx, y: hitItem.ny - pt.ny };
+          dragStartScreen = { x, y };
+          didMoveDuringDrag = false;
+          playSound('place');
+          updateFloatingBar();
+          return;
+        }
+
+        if (canSpawnMore && pt.dist <= 1.05) {
+          const clamped = clampInsideDish(pt.nx, pt.ny, 0.8);
+          const spacing = activeTool === 'road' ? 0.04 : 0.13;
+          if (!canPlaceAt(clamped.nx, clamped.ny, null, spacing)) return;
+
+          let dir = 1;
+          if (activeTool === 'quixote') {
+            const firstTower = items.find((t) => t.type === 'tower');
+            if (firstTower && firstTower.nx < clamped.nx) dir = -1;
+          }
+
+          const newItem = {
+            id: 'obj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: activeTool,
+            variant: counts.natures % 2, // чередуем оливковое дерево с валуном и раскидистый куст с камнями
+            nx: clamped.nx,
+            ny: clamped.ny,
+            dir,
+            popAnim: 1,
+            hasBlades: false,
+            bladeAngle: Math.random() * Math.PI,
+            bladeVel: 0
+          };
+          items.push(newItem);
+          selectedItemId = newItem.id;
+          draggingItemId = newItem.id;
+          dragOffset = { x: 0, y: 0 };
+          dragStartScreen = { x, y };
+          didMoveDuringDrag = false;
+          playSound('place');
+          updateFloatingBar();
+          renderToolsGrid();
+          return;
+        }
+
+        selectedItemId = null;
+        updateFloatingBar();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const x = e.clientX;
+        const y = e.clientY;
+        lastPointer = { x, y, active: true };
+
+        if (stage !== 2 || domePlaced) return;
+        const pt = screenToDish(x, y);
+
+        if (isToolDrawing && activeTool === 'sand') {
+          pourSandAt(pt.nx, pt.ny, x, y);
+          return;
+        }
+
+        if (isToolDrawing && activeTool === 'spatula') {
+          smoothSandAt(pt.nx, pt.ny);
+          return;
+        }
+
+        if (draggingItemId) {
+          const it = items.find((o) => o.id === draggingItemId);
+          if (!it) return;
+          if (Math.hypot(x - dragStartScreen.x, y - dragStartScreen.y) > 5) {
+            didMoveDuringDrag = true;
+          }
+          const clamped = clampInsideDish(pt.nx + dragOffset.x, pt.ny + dragOffset.y, 0.82);
+          const spacing = it.type === 'road' ? 0.04 : 0.13;
+          if (canPlaceAt(clamped.nx, clamped.ny, it.id, spacing)) {
+            it.nx = clamped.nx;
+            it.ny = clamped.ny;
+            updateFloatingBar();
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (draggingItemId && !didMoveDuringDrag) {
+          const it = items.find((o) => o.id === draggingItemId);
+          if (it && it.type === 'tower' && it.hasBlades) {
+            it.bladeVel = (it.bladeVel || 0) + 8.5;
+            playSound('blades');
+          }
+        }
+        isToolDrawing = false;
+        draggingItemId = null;
+        lastPointer.active = false;
+      });
+
+      startBuildBtn.addEventListener('click', () => {
+        playSound('wood');
+        scrollModal.classList.remove('open');
+        stage = 2;
+        workbenchDock.classList.add('visible');
+        zoomBtn.classList.remove('hidden');
+        renderToolsGrid();
+      });
+
+      function triggerGlobeShake() {
+        const now = performance.now();
+        if (now - lastShakeTs < 240) return;
+        lastShakeTs = now;
+
+        shakePower = 1.0;
+        stormPower = Math.min(1.8, stormPower + 1.35);
+        items.forEach((it) => {
+          if (it.type === 'tower' && it.hasBlades) {
+            it.bladeVel = 12.5 + Math.random() * 4.5;
+          }
+        });
+        playSound('wind');
+        if (navigator.vibrate) navigator.vibrate([45, 25, 65]);
+      }
+
+      shakeGlobeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      shakeGlobeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          DeviceMotionEvent.requestPermission().catch(() => {});
+        }
+        if (stage3Mode === 'on_table') {
+          stage3Mode = 'in_hands';
+          shakeGlobeBtn.textContent = 'Потрясти шар';
+        }
+        triggerGlobeShake();
+      });
+
+      let lastMotion = { x: 0, y: 0, z: 0 };
+      window.addEventListener('devicemotion', (e) => {
+        if (stage !== 3) return;
+        const a = e.accelerationIncludingGravity;
+        if (!a || a.x === null) return;
+        const delta = Math.abs(a.x - lastMotion.x) + Math.abs(a.y - lastMotion.y) + Math.abs(a.z - lastMotion.z);
+        lastMotion = { x: a.x, y: a.y, z: a.z };
+        if (delta > 24) {
+          if (stage3Mode === 'on_table') {
+            stage3Mode = 'in_hands';
+            shakeGlobeBtn.textContent = 'Потрясти шар';
+          }
+          triggerGlobeShake();
+        }
+      });
+
+      zoomBtn.addEventListener('click', () => {
+        targetZoom = targetZoom > 1.05 ? 1 : 1.28;
+      });
+
+      audioBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        audioBtn.textContent = soundOn ? '🔊' : '🔇';
+      });
+
+      restartBtn.addEventListener('click', () => {
+        stage = 1;
+        stage1Phase = 'scroll_closed';
+        scrollLift = 0;
+        stage3Mode = 'on_table';
+        holdTransition = 0;
+        zoom = 1;
+        targetZoom = 1;
+        activeTool = 'base';
+        basePlaced = false;
+        baseAnim = 0;
+        plaquePlaced = false;
+        plaqueAnim = 0;
+        sandGrid.fill(0);
+        sandSmooth.fill(0);
+        fallingSand = [];
+        sandProgress = 0;
+        smoothProgress = 0;
+        items = [];
+        selectedItemId = null;
+        draggingItemId = null;
+        domePlaced = false;
+        domeDropAnim = 0;
+        shakePower = 0;
+        stormPower = 0;
+
+        scrollModal.classList.remove('open');
+        workbenchDock.classList.remove('visible');
+        floatingObjectBar.classList.remove('visible');
+        zoomBtn.classList.add('hidden');
+        shakeGlobeBtn.classList.remove('visible');
+      });
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+
+      // =========================================================
+      // ФОН МАСТЕРСКОЙ РЕМЕСЛЕННИКА С ОКНОМ НА ЛА-МАНЧУ
+      // =========================================================
+      function drawWorkshopBackdrop(t, blurFactor = 0) {
+        ctx.save();
+        if (blurFactor > 0.05) {
+          ctx.filter = `blur(${Math.round(blurFactor * 5)}px)`;
+        }
+
+        // Тёплая стена мастерской
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+        wallGrad.addColorStop(0, '#362315');
+        wallGrad.addColorStop(0.55, '#583b24');
+        wallGrad.addColorStop(1, '#472c18');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, H * 0.64);
+
+        // Полка с инструментами слева
+        ctx.fillStyle = '#2d190c';
+        ctx.fillRect(W * 0.04, H * 0.16, W * 0.34, 8);
+        ctx.fillStyle = '#8b4d28';
+        ctx.beginPath();
+        ctx.moveTo(W * 0.09, H * 0.16);
+        ctx.lineTo(W * 0.11, H * 0.09);
+        ctx.lineTo(W * 0.18, H * 0.09);
+        ctx.lineTo(W * 0.2, H * 0.16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Кисти и резцы в горшке
+        ctx.strokeStyle = '#c4965b';
+        ctx.lineWidth = 2;
+        [-10, -3, 4, 11].forEach((dx, i) => {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.145 + dx * 0.5, H * 0.09);
+          ctx.lineTo(W * 0.145 + dx, H * 0.04 + (i % 2) * 5);
+          ctx.stroke();
+        });
+
+        // Деревянное окно справа с видом на закатные холмы Ла-Манчи и мельницы
+        const winX = W * 0.48;
+        const winY = H * 0.06;
+        const winW = W * 0.48;
+        const winH = H * 0.44;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(winX, winY, winW, winH, 6);
+        ctx.clip();
+
+        const sky = ctx.createLinearGradient(0, winY, 0, winY + winH);
+        sky.addColorStop(0, '#725d69');
+        sky.addColorStop(0.45, '#d4985a');
+        sky.addColorStop(0.85, '#f6d492');
+        sky.addColorStop(1, '#e8b364');
+        ctx.fillStyle = sky;
+        ctx.fillRect(winX, winY, winW, winH);
+
+        // Солнечное свечение в окне
+        const sunG = ctx.createRadialGradient(
+          winX + winW * 0.65,
+          winY + winH * 0.42,
+          4,
+          winX + winW * 0.65,
+          winY + winH * 0.42,
+          winW * 0.55
+        );
+        sunG.addColorStop(0, 'rgba(255, 248, 218, 0.92)');
+        sunG.addColorStop(0.45, 'rgba(255, 210, 128, 0.4)');
+        sunG.addColorStop(1, 'rgba(255, 210, 128, 0)');
+        ctx.fillStyle = sunG;
+        ctx.fillRect(winX, winY, winW, winH);
+
+        // Дальние холмы Ла-Манчи
+        ctx.fillStyle = '#b47a44';
+        ctx.beginPath();
+        ctx.moveTo(winX, winY + winH * 0.72);
+        ctx.quadraticCurveTo(winX + winW * 0.35, winY + winH * 0.54, winX + winW * 0.72, winY + winH * 0.68);
+        ctx.lineTo(winX + winW, winY + winH * 0.6);
+        ctx.lineTo(winX + winW, winY + winH);
+        ctx.lineTo(winX, winY + winH);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#8b572b';
+        ctx.beginPath();
+        ctx.moveTo(winX, winY + winH * 0.8);
+        ctx.quadraticCurveTo(winX + winW * 0.5, winY + winH * 0.64, winX + winW, winY + winH * 0.78);
+        ctx.lineTo(winX + winW, winY + winH);
+        ctx.lineTo(winX, winY + winH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Силуэты ветряных мельниц на горизонте
+        drawHorizonMill(winX + winW * 0.28, winY + winH * 0.63, 0.56, t * 0.45);
+        drawHorizonMill(winX + winW * 0.74, winY + winH * 0.64, 0.5, t * 0.45 + 1.1);
+
+        ctx.restore();
+
+        // Оконная рама и переплёт
+        ctx.strokeStyle = '#3c2110';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(winX, winY, winW, winH);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(winX + winW * 0.5, winY);
+        ctx.lineTo(winX + winW * 0.5, winY + winH);
+        ctx.moveTo(winX, winY + winH * 0.52);
+        ctx.lineTo(winX + winW, winY + winH * 0.52);
+        ctx.stroke();
+
+        // Деревянный верстак
+        const benchY = H * 0.5 + holdTransition * H * 0.16;
+        const benchGrad = ctx.createLinearGradient(0, benchY, 0, H);
+        benchGrad.addColorStop(0, '#784826');
+        benchGrad.addColorStop(0.24, '#5a3217');
+        benchGrad.addColorStop(1, '#261307');
+        ctx.fillStyle = benchGrad;
+        ctx.fillRect(0, benchY, W, H - benchY);
+
+        // Тёплое световое пятно от окна на верстаке
+        const lightPool = ctx.createRadialGradient(W * 0.54, benchY + 55, 12, W * 0.52, benchY + 75, W * 0.6);
+        lightPool.addColorStop(0, 'rgba(255, 214, 142, 0.28)');
+        lightPool.addColorStop(1, 'rgba(255, 214, 142, 0)');
+        ctx.fillStyle = lightPool;
+        ctx.fillRect(0, benchY, W, H - benchY);
+
+        // Линии досок верстака
+        ctx.strokeStyle = 'rgba(24, 11, 4, 0.35)';
+        ctx.lineWidth = 1.5;
+        [0.24, 0.52, 0.8].forEach((ratio) => {
+          const ly = benchY + (H - benchY) * ratio;
+          ctx.beginPath();
+          ctx.moveTo(0, ly);
+          ctx.lineTo(W, ly);
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      function drawHorizonMill(x, y, s, rot) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = '#5c3419';
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(-4, -22);
+        ctx.lineTo(4, -22);
+        ctx.lineTo(6, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-5.5, -22);
+        ctx.lineTo(0, -30);
+        ctx.lineTo(5.5, -22);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(0, -22);
+        ctx.rotate(rot);
+        ctx.strokeStyle = '#5c3419';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -20);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================
+      // ЭТАП 1: ВВОДНЫЙ ВЕРСТАК СО СВИТКОМ И ЗАГОТОВКАМИ
+      // =========================================================
+      function drawStage1(t) {
+        drawWorkshopBackdrop(t, 0);
+
+        const benchY = H * 0.5;
+        const partsY = benchY + (H - benchY) * 0.24;
+
+        // Стеклянный купол слева на верстаке
+        ctx.save();
+        ctx.translate(W * 0.2, partsY - 4);
+        ctx.fillStyle = 'rgba(195, 232, 246, 0.24)';
+        ctx.strokeStyle = 'rgba(235, 248, 255, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, Math.PI, 0);
+        ctx.quadraticCurveTo(26, 14, 0, 14);
+        ctx.quadraticCurveTo(-26, 14, -26, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Резная деревянная основа-чаша в центре
+        ctx.save();
+        ctx.translate(W * 0.5, partsY + 6);
+        ctx.fillStyle = '#8b4e22';
+        ctx.strokeStyle = '#331807';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 35, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-35, 0);
+        ctx.lineTo(-40, 16);
+        ctx.quadraticCurveTo(0, 25, 40, 16);
+        ctx.lineTo(35, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4e270f';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 28, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Мешочек с золотистым песком и лопатка справа
+        ctx.save();
+        ctx.translate(W * 0.8, partsY + 2);
+        ctx.fillStyle = '#c59958';
+        ctx.strokeStyle = '#4f3112';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-12, -14);
+        ctx.quadraticCurveTo(0, -18, 12, -14);
+        ctx.lineTo(17, 12);
+        ctx.quadraticCurveTo(0, 18, -17, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#6c3b18';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-26, 16);
+        ctx.lineTo(-14, 2);
+        ctx.stroke();
+        ctx.fillStyle = '#e0b268';
+        ctx.fillRect(-16, -4, 9, 8);
+        ctx.restore();
+
+        // Свёрнутый пергаментный свиток с сургучной печатью на переднем плане верстака
+        const scrX = W * 0.5;
+        const scrY = benchY + (H - benchY) * 0.54;
+        ctx.save();
+        ctx.translate(scrX, scrY - scrollLift * 30);
+        ctx.rotate(-0.04);
+        ctx.shadowColor = `rgba(255, 218, 138, ${0.45 + 0.35 * Math.sin(t * 3.5)})`;
+        ctx.shadowBlur = 18;
+
+        ctx.fillStyle = 'rgba(14, 6, 2, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(3, 15, 74, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sg = ctx.createLinearGradient(0, -15, 0, 15);
+        sg.addColorStop(0, '#f7e6c4');
+        sg.addColorStop(0.55, '#e2c38f');
+        sg.addColorStop(1, '#ba935a');
+        ctx.fillStyle = sg;
+        ctx.strokeStyle = '#5e3716';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.roundRect(-70, -14, 140, 28, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        // Сургучная печать и красная лента
+        ctx.fillStyle = '#9b2c1b';
+        ctx.fillRect(-6, -14, 12, 28);
+        ctx.beginPath();
+        ctx.arc(0, 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#59160c';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // =========================================================
+      // РЕАЛИСТИЧНЫЕ АНАТОМИЧЕСКИЕ РУКИ ДЛЯ ФИНАЛЬНОГО РАКУРСА
+      // (как на эталонном референсе: обхват постамента и боков сферы)
+      // =========================================================
+      function drawRealisticHoldingHand(cx, cy, rx, ry, isRight, gripShake) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (isRight) ctx.scale(-1, 1);
+
+        // Предплечье и кисть уходят по диагонали вниз-влево от первого лица
+        ctx.rotate(-0.22 + gripShake * 0.004);
+
+        // 1. Тень от ладони и пальцев на дереве и стекле
+        ctx.fillStyle = 'rgba(18, 9, 3, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.04, -ry * 0.42, 24, 58, -0.14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Четыре пальца, мягко обхватывающие боковую стенку стеклянной сферы
+        const fingerSpecs = [
+          { y: -rx * 0.62, len: 30, w: 12.5, ang: 0.26 },
+          { y: -rx * 0.44, len: 35, w: 13.5, ang: 0.18 },
+          { y: -rx * 0.25, len: 33, w: 13, ang: 0.11 },
+          { y: -rx * 0.07, len: 27, w: 12, ang: 0.04 }
+        ];
+
+        fingerSpecs.forEach((f) => {
+          ctx.save();
+          ctx.translate(-rx * 0.12, f.y);
+          ctx.rotate(f.ang);
+
+          const fGrad = ctx.createLinearGradient(-f.len, 0, 12, 0);
+          fGrad.addColorStop(0, '#c8926c');
+          fGrad.addColorStop(0.55, '#e3b28e');
+          fGrad.addColorStop(1, '#f0c7a8');
+
+          ctx.fillStyle = fGrad;
+          ctx.strokeStyle = 'rgba(92, 52, 28, 0.65)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(-f.len * 0.4, -f.w * 0.5, f.len, f.w, f.w * 0.48);
+          ctx.fill();
+          ctx.stroke();
+
+          // Мягкий блик вдоль фаланги
+          ctx.fillStyle = 'rgba(255, 236, 220, 0.25)';
+          ctx.beginPath();
+          ctx.ellipse(f.len * 0.12, -f.w * 0.16, f.len * 0.26, f.w * 0.16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 3. Ладонь и запястье, уходящие к нижнему краю экрана
+        const armGrad = ctx.createLinearGradient(-65, 20, 28, 170);
+        armGrad.addColorStop(0, '#e6b794');
+        armGrad.addColorStop(0.45, '#d59f79');
+        armGrad.addColorStop(0.85, '#b67d57');
+        armGrad.addColorStop(1, '#8c5838');
+
+        ctx.fillStyle = armGrad;
+        ctx.strokeStyle = 'rgba(84, 46, 24, 0.72)';
+        ctx.lineWidth = 1.6;
+
+        ctx.beginPath();
+        ctx.moveTo(-16, -rx * 0.56);
+        ctx.quadraticCurveTo(-34, -10, -48, 65);
+        ctx.lineTo(-76, 220);
+        ctx.lineTo(14, 220);
+        ctx.quadraticCurveTo(22, 95, 28, 22);
+        ctx.quadraticCurveTo(22, -25, -4, -rx * 0.56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Мягкая тень впадины ладони у основания большого пальца
+        const palmShade = ctx.createRadialGradient(-4, 28, 4, -4, 34, 42);
+        palmShade.addColorStop(0, 'rgba(130, 76, 44, 0.28)');
+        palmShade.addColorStop(1, 'rgba(130, 76, 44, 0)');
+        ctx.fillStyle = palmShade;
+        ctx.beginPath();
+        ctx.ellipse(-4, 34, 26, 44, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Большой палец, лежащий на переднем крае деревянного постамента рядом с латунной табличкой LA MANCHA
+        ctx.save();
+        ctx.translate(rx * 0.2, ry * 0.24);
+        ctx.rotate(0.46);
+
+        // Тень большого пальца на дереве постамента
+        ctx.fillStyle = 'rgba(24, 11, 4, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(2, 4, 15, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const thumbGrad = ctx.createLinearGradient(-14, -26, 14, 26);
+        thumbGrad.addColorStop(0, '#f4cfb3');
+        thumbGrad.addColorStop(0.55, '#e2b08b');
+        thumbGrad.addColorStop(1, '#c38b64');
+
+        ctx.fillStyle = thumbGrad;
+        ctx.strokeStyle = 'rgba(86, 48, 24, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-13.5, -26, 27, 52, 13.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Аккуратный ноготь на подушечке большого пальца
+        ctx.fillStyle = 'rgba(255, 236, 222, 0.56)';
+        ctx.strokeStyle = 'rgba(164, 114, 84, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(-8.5, -22, 17, 15, [8, 8, 5, 5]);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================
+      // ЭТАП 2 И 3: СБОРКА НА ВЕРСТАКЕ И ВЗЯТИЕ ШАРА В РУКИ
+      // =========================================================
+      function drawWorkbenchAndGlobe(t) {
+        // На этапе 2 фоном идёт тёплая поверхность верстака; на этапе 3 при поднятии шара в руки плавно проявляется размытая мастерская с окном
+        if (holdTransition > 0.02) {
+          drawWorkshopBackdrop(t, holdTransition);
+        } else {
+          const bg = ctx.createRadialGradient(W * 0.5, H * 0.34, 15, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
+          bg.addColorStop(0, '#6a4021');
+          bg.addColorStop(0.55, '#3b2110');
+          bg.addColorStop(1, '#1a0d05');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        const baseRx = Math.min(W * 0.39, H * 0.22, 154);
+        const rx = baseRx * (1 + holdTransition * 0.13);
+        const ry = rx * (0.58 - holdTransition * 0.1);
+        const cx = W * 0.5;
+        const cy = H * 0.41 + holdTransition * H * 0.06;
+
+        // Амплитудная дуговая тряска руками в финале
+        const shakeX = shakePower > 0 ? Math.sin(t * 48) * 26 * shakePower : 0;
+        const shakeY = shakePower > 0 ? (Math.cos(t * 38) * 16 - Math.abs(Math.sin(t * 24)) * 12) * shakePower : 0;
+        const holdTilt = holdTransition * -0.045;
+        const shakeRot = holdTilt + (shakePower > 0 ? Math.sin(t * 32) * 0.13 * shakePower : 0);
+
+        boardCenter = { x: cx + shakeX, y: cy + shakeY, rx, ry };
+        sphereCenter = { x: cx + shakeX, y: cy - rx * 0.28 + shakeY, r: rx * 1.03 * zoom };
+
+        if (selectedItemId && stage === 2 && !domePlaced) {
+          updateFloatingBar();
+        }
+
+        ctx.save();
+        ctx.translate(cx + shakeX, cy + shakeY);
+        ctx.scale(zoom, zoom);
+        ctx.rotate(shakeRot);
+
+        if (!basePlaced) {
+          ctx.strokeStyle = 'rgba(248, 212, 148, 0.32)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+          return;
+        }
+
+        const bScale = baseAnim;
+        ctx.save();
+        ctx.scale(bScale, bScale);
+
+        // Резной деревянный постамент с профилированными кольцами
+        drawCarvedPedestal(rx, ry);
+
+        // Латунная табличка LA MANCHA с заклёпками строго на передней изогнутой стенке постамента
+        if (plaquePlaced) {
+          drawFrontBrassPlaque(rx, ry, plaqueAnim);
+        }
+
+        // Содержимое внутри чаши или внутри стеклянного шара
+        ctx.save();
+        if (domePlaced && domeDropAnim > 0.75) {
+          ctx.beginPath();
+          ctx.arc(0, -rx * 0.28, rx * 1.02, 0, Math.PI * 2);
+          ctx.clip();
+
+          // Тёплое золотисто-стеклянное небо внутри сферы
+          const sky = ctx.createLinearGradient(0, -rx * 1.32, 0, ry * 0.95);
+          sky.addColorStop(0, '#8d7a6b');
+          sky.addColorStop(0.38, '#cfa36e');
+          sky.addColorStop(0.75, '#f2ca82');
+          sky.addColorStop(1, '#c9883e');
+          ctx.fillStyle = sky;
+          ctx.fillRect(-rx * 1.15, -rx * 1.4, rx * 2.3, rx * 2.45);
+
+          const sunG = ctx.createRadialGradient(-rx * 0.2, -rx * 0.58, 4, -rx * 0.2, -rx * 0.58, rx * 0.72);
+          sunG.addColorStop(0, 'rgba(255, 250, 224, 0.92)');
+          sunG.addColorStop(0.45, 'rgba(255, 212, 134, 0.45)');
+          sunG.addColorStop(1, 'rgba(255, 212, 134, 0)');
+          ctx.fillStyle = sunG;
+          ctx.beginPath();
+          ctx.arc(-rx * 0.2, -rx * 0.58, rx * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx * 0.92, ry * 0.9, 0, 0, Math.PI * 2);
+          ctx.clip();
+
+          const dishGrad = ctx.createRadialGradient(0, -ry * 0.15, 10, 0, 0, rx * 0.95);
+          dishGrad.addColorStop(0, '#5a3116');
+          dishGrad.addColorStop(1, '#2f1708');
+          ctx.fillStyle = dishGrad;
+          ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+        }
+
+        drawSandLayer(rx, ry);
+
+        const sortedItems = [...items].sort((a, b) => {
+          if (a.type === 'road' && b.type !== 'road') return -1;
+          if (b.type === 'road' && a.type !== 'road') return 1;
+          return a.ny - b.ny;
+        });
+
+        sortedItems.forEach((it) => {
+          const px = it.nx * rx;
+          const py = it.ny * ry;
+          const isSel = it.id === selectedItemId && !domePlaced && stage === 2;
+          drawPlacedItem(it, px, py, rx, t, isSel);
+        });
+
+        if (stormPower > 0.02) {
+          drawGoldenSpiralVortex(rx, t);
+        }
+
+        if (domePlaced) {
+          drawThickGlassDome(rx, domeDropAnim);
+        }
+
+        ctx.restore();
+
+        if (domePlaced && domeDropAnim <= 0.78) {
+          drawThickGlassDome(rx, domeDropAnim);
+        }
+
+        // Повторно рисуем латунную табличку поверх нижней кромки стекла, чтобы она сидела строго на постаменте
+        if (plaquePlaced) {
+          drawFrontBrassPlaque(rx, ry, plaqueAnim);
+        }
+
+        ctx.restore();
+        ctx.restore();
+
+        drawFallingSandStream();
+
+        if (stage === 2 && !domePlaced && lastPointer.active && (activeTool === 'sand' || activeTool === 'spatula')) {
+          drawActiveHandTool(lastPointer.x, lastPointer.y, activeTool);
+        }
+
+        // Этап 3 (in_hands): Обе анатомические руки держат готовый шар перед глазами
+        if (stage === 3 && holdTransition > 0.02) {
+          const slide = (1 - holdTransition) * 210;
+          const gripShake = shakePower > 0 ? Math.sin(t * 48) * 10 * shakePower : 0;
+
+          drawRealisticHoldingHand(
+            cx - rx * 0.84 + shakeX + gripShake,
+            cy + ry * 0.34 + shakeY + slide,
+            rx,
+            ry,
+            false,
+            gripShake
+          );
+          drawRealisticHoldingHand(
+            cx + rx * 0.84 + shakeX + gripShake,
+            cy + ry * 0.34 + shakeY + slide,
+            rx,
+            ry,
+            true,
+            -gripShake
+          );
+        }
+      }
+
+      function drawCarvedPedestal(rx, ry) {
+        if (holdTransition < 0.85) {
+          ctx.save();
+          ctx.globalAlpha = 1 - holdTransition;
+          ctx.fillStyle = 'rgba(8, 4, 1, 0.56)';
+          ctx.beginPath();
+          ctx.ellipse(0, ry * 0.92, rx * 1.1, ry * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const woodGrad = ctx.createLinearGradient(-rx, 0, rx, 0);
+        woodGrad.addColorStop(0, '#3e1e0b');
+        woodGrad.addColorStop(0.26, '#84481e');
+        woodGrad.addColorStop(0.54, '#a25c28');
+        woodGrad.addColorStop(0.82, '#6f3a16');
+        woodGrad.addColorStop(1, '#311607');
+
+        ctx.fillStyle = woodGrad;
+        ctx.strokeStyle = '#240f04';
+        ctx.lineWidth = 2.2;
+
+        // Основной резной корпус постамента с расклешением книзу
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.94, 0);
+        ctx.bezierCurveTo(-rx * 0.98, ry * 0.42, -rx * 1.08, ry * 0.65, -rx * 1.06, ry * 0.86);
+        ctx.bezierCurveTo(-rx * 0.58, ry * 1.28, rx * 0.58, ry * 1.28, rx * 1.06, ry * 0.86);
+        ctx.bezierCurveTo(rx * 1.08, ry * 0.65, rx * 0.98, ry * 0.42, rx * 0.94, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Резной токарный валик по верхнему и нижнему ободку постамента
+        ctx.strokeStyle = 'rgba(246, 198, 134, 0.25)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, ry * 0.14, rx * 0.96, ry * 0.86, 0, 0.12, Math.PI - 0.12);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(30, 12, 3, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, ry * 0.24, rx * 1.01, ry * 0.92, 0, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+
+        // Верхняя чаша-площадка
+        ctx.fillStyle = '#753e18';
+        ctx.strokeStyle = '#240f04';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx * 0.96, ry * 0.94, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Изогнутая латунная табличка с заклёпками, повторяющая перспективу передней стенки постамента
+      function drawFrontBrassPlaque(rx, ry, anim) {
+        ctx.save();
+        const pW = rx * 0.88;
+        const pH = ry * 0.32;
+        const baseY = ry * 0.62 - (1 - anim) * 14;
+        const curveDip = ry * 0.1;
+        ctx.globalAlpha = anim;
+
+        const brass = ctx.createLinearGradient(-pW / 2, baseY, pW / 2, baseY + pH);
+        brass.addColorStop(0, '#9d712c');
+        brass.addColorStop(0.28, '#d9ad58');
+        brass.addColorStop(0.52, '#f2cf7e');
+        brass.addColorStop(0.78, '#c89843');
+        brass.addColorStop(1, '#7d561c');
+
+        // Тень таблички на дереве постамента
+        ctx.fillStyle = 'rgba(20, 9, 2, 0.48)';
+        ctx.beginPath();
+        ctx.moveTo(-pW / 2, baseY + 3);
+        ctx.quadraticCurveTo(0, baseY + curveDip + 3, pW / 2, baseY + 3);
+        ctx.lineTo(pW / 2, baseY + pH + 3);
+        ctx.quadraticCurveTo(0, baseY + pH + curveDip + 3, -pW / 2, baseY + pH + 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Сама изогнутая латунная пластина
+        ctx.fillStyle = brass;
+        ctx.strokeStyle = '#3f2406';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-pW / 2, baseY);
+        ctx.quadraticCurveTo(0, baseY + curveDip, pW / 2, baseY);
+        ctx.lineTo(pW / 2, baseY + pH);
+        ctx.quadraticCurveTo(0, baseY + pH + curveDip, -pW / 2, baseY + pH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Внутренняя гравированная рамка и две латунные заклёпки по бокам
+        ctx.strokeStyle = 'rgba(66, 38, 7, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-pW / 2 + 4, baseY + 3.5, pW - 8, pH - 6);
+
+        [-pW / 2 + 8, pW / 2 - 8].forEach((rivX) => {
+          ctx.fillStyle = '#472907';
+          ctx.beginPath();
+          ctx.arc(rivX, baseY + pH * 0.52, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fae09e';
+          ctx.beginPath();
+          ctx.arc(rivX - 0.5, baseY + pH * 0.52 - 0.5, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = '#2a1504';
+        ctx.font = `700 ${Math.max(10, Math.round(rx * 0.092))}px Georgia, "Times New Roman", serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LA MANCHA', 0, baseY + pH * 0.54 + curveDip * 0.42);
+        ctx.restore();
+      }
+
+      function drawSandLayer(rx, ry) {
+        for (let r = 0; r < SAND_ROWS; r++) {
+          for (let c = 0; c < SAND_COLS; c++) {
+            const idx = r * SAND_COLS + c;
+            const h = sandGrid[idx];
+            if (h <= 0.03) continue;
+
+            const sm = sandSmooth[idx];
+            const gx = ((c + 0.5) / SAND_COLS) * 2 - 1;
+            const gy = ((r + 0.5) / SAND_ROWS) * 2 - 1;
+            if (Math.hypot(gx, gy) > 0.96) continue;
+
+            const px = gx * rx * 0.92;
+            const py = gy * ry * 0.9;
+            const moundH = (1 - sm) * h * 11;
+            const radX = (rx / SAND_COLS) * (1.55 + sm * 0.45);
+            const radY = (ry / SAND_ROWS) * (1.55 + sm * 0.45);
+
+            const g = ctx.createRadialGradient(px - 2, py - moundH - 2, 2, px, py - moundH * 0.4, radX);
+            g.addColorStop(0, sm > 0.5 ? '#f5cf82' : '#f8da96');
+            g.addColorStop(0.65, '#dca24e');
+            g.addColorStop(1, 'rgba(186, 126, 52, 0)');
+
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(px, py - moundH * 0.4, radX, radY, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      function drawPlacedItem(it, x, y, rx, t, isSelected) {
+        const s = (rx / 155) * (it.popAnim || 1);
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (isSelected) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 214, 118, 0.8)';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = '#ffd676';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 24 * s, 12 * s, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (it.type === 'road') {
+          ctx.save();
+          ctx.scale(s * (it.dir || 1), s);
+          ctx.strokeStyle = '#9b6429';
+          ctx.lineWidth = 14;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-48, 18);
+          ctx.quadraticCurveTo(-8, 12, 4, -2);
+          ctx.quadraticCurveTo(16, -15, 50, -18);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#f3d497';
+          ctx.lineWidth = 9.5;
+          ctx.beginPath();
+          ctx.moveTo(-48, 18);
+          ctx.quadraticCurveTo(-8, 12, 4, -2);
+          ctx.quadraticCurveTo(16, -15, 50, -18);
+          ctx.stroke();
+          ctx.restore();
+        } else if (it.type === 'tower') {
+          ctx.save();
+          ctx.scale(s, s);
+          ctx.fillStyle = 'rgba(48, 22, 6, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 19, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const tGrad = ctx.createLinearGradient(-15, 0, 15, 0);
+          tGrad.addColorStop(0, '#fbf3e4');
+          tGrad.addColorStop(0.65, '#ead8b9');
+          tGrad.addColorStop(1, '#c8ad85');
+          ctx.fillStyle = tGrad;
+          ctx.strokeStyle = '#583316';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-15, 2);
+          ctx.lineTo(-11, -48);
+          ctx.lineTo(11, -48);
+          ctx.lineTo(15, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#4c2710';
+          ctx.beginPath();
+          ctx.roundRect(-3.8, -14, 7.6, 16, [3, 3, 0, 0]);
+          ctx.fill();
+          ctx.fillRect(-2.5, -34, 5, 6);
+
+          // Коническая деревянно-черепичная крыша как на референсе
+          ctx.fillStyle = '#7c4324';
+          ctx.strokeStyle = '#3d1c0b';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.moveTo(-14, -47);
+          ctx.lineTo(0, -68);
+          ctx.lineTo(14, -47);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (it.hasBlades) {
+            ctx.save();
+            ctx.translate(0, -48);
+            ctx.rotate(it.bladeAngle || 0);
+            for (let k = 0; k < 4; k++) {
+              ctx.rotate(Math.PI / 2);
+              ctx.strokeStyle = '#5a3013';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(0, -43);
+              ctx.stroke();
+
+              // Решётчатый деревянный каркас лопасти
+              ctx.fillStyle = 'rgba(255, 246, 224, 0.72)';
+              ctx.strokeStyle = '#6e3f1b';
+              ctx.lineWidth = 1.2;
+              ctx.fillRect(1.8, -41, 10.5, 28);
+              ctx.strokeRect(1.8, -41, 10.5, 28);
+              ctx.beginPath();
+              ctx.moveTo(7, -41);
+              ctx.lineTo(7, -13);
+              ctx.moveTo(1.8, -32);
+              ctx.lineTo(12.3, -32);
+              ctx.moveTo(1.8, -22);
+              ctx.lineTo(12.3, -22);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#d4943a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+        } else if (it.type === 'quixote') {
+          ctx.save();
+          const dir = it.dir || 1;
+          const lunge = stormPower > 0.05 ? Math.abs(Math.sin(t * 7.5)) * 13 * Math.min(1, stormPower) * dir : 0;
+          const tilt = stormPower > 0.05 ? Math.sin(t * 15) * 0.1 * Math.min(1, stormPower) * dir : 0;
+          ctx.translate(lunge, 0);
+          ctx.scale(s * dir, s);
+          ctx.rotate(tilt);
+
+          ctx.fillStyle = 'rgba(44, 20, 6, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(0, 6, 20, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#4e3724';
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-10, -8); ctx.lineTo(-14, 5);
+          ctx.moveTo(-4, -7); ctx.lineTo(-5, 5);
+          ctx.moveTo(8, -8); ctx.lineTo(13, 4);
+          ctx.moveTo(12, -9); ctx.lineTo(19, 1);
+          ctx.stroke();
+
+          ctx.fillStyle = '#9c633b';
+          ctx.strokeStyle = '#472914';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, -13, 15, 8, -0.06, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(10, -16);
+          ctx.lineTo(19, -28);
+          ctx.lineTo(25, -24);
+          ctx.lineTo(15, -12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#738294';
+          ctx.strokeStyle = '#2b323b';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-5, -35, 10, 17, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#c89b44';
+          ctx.beginPath();
+          ctx.arc(-4, -27, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#f0c59b';
+          ctx.beginPath();
+          ctx.arc(1, -40, 4.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#d4a23e';
+          ctx.beginPath();
+          ctx.ellipse(1, -43.5, 7.8, 2.7, -0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#6d3c18';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-14, -24);
+          ctx.lineTo(44, -33);
+          ctx.stroke();
+
+          ctx.fillStyle = '#e6eef5';
+          ctx.beginPath();
+          ctx.moveTo(45, -33);
+          ctx.lineTo(37, -35.5);
+          ctx.lineTo(38, -30);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.restore();
+        } else if (it.type === 'sancho') {
+          ctx.save();
+          ctx.scale(s * (it.dir || 1), s);
+          ctx.fillStyle = 'rgba(44, 20, 6, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(0, 5, 15, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#443222';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-7, -6); ctx.lineTo(-8, 4);
+          ctx.moveTo(6, -6); ctx.lineTo(7, 4);
+          ctx.stroke();
+
+          ctx.fillStyle = '#8b725b';
+          ctx.strokeStyle = '#423020';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, -10, 12, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#8d4b24';
+          ctx.beginPath();
+          ctx.arc(-1, -20, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#efc39a';
+          ctx.beginPath();
+          ctx.arc(-1, -28, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#472c16';
+          ctx.beginPath();
+          ctx.ellipse(-1, -31, 8, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (it.type === 'nature') {
+          ctx.save();
+          ctx.scale(s * (it.dir || 1), s);
+
+          // Тень под оливковым деревцем и валуном
+          ctx.fillStyle = 'rgba(44, 20, 6, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(2, 4, 18, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Ствол оливкового дерева
+          ctx.strokeStyle = '#5a3519';
+          ctx.lineWidth = 3.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-2, 2);
+          ctx.quadraticCurveTo(-4, -10, -1, -18);
+          ctx.moveTo(-2, -11);
+          ctx.lineTo(5, -17);
+          ctx.stroke();
+
+          // Пышная серебристо-оливковая крона
+          ctx.fillStyle = '#5d7038';
+          ctx.strokeStyle = '#33401b';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(-1, -23, 11.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#738849';
+          ctx.beginPath();
+          ctx.arc(-7, -20, 7.5, 0, Math.PI * 2);
+          ctx.arc(6, -21, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Живописный камень рядом со стволом
+          ctx.fillStyle = '#8e7156';
+          ctx.strokeStyle = '#3f2d1e';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(4, 3);
+          ctx.lineTo(8, -5);
+          ctx.lineTo(16, -4);
+          ctx.lineTo(19, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // Золотистая спираль-вихрь из песчинок и искр (как на референсе)
+      function drawGoldenSpiralVortex(rx, t) {
+        const power = Math.min(1, stormPower);
+        const cy = -rx * 0.28;
+        ctx.save();
+
+        // Мягкое светящееся S-образное облако-вихрь
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = `rgba(255, 236, 184, ${0.24 * power})`;
+          ctx.lineWidth = 7 - i * 1.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-rx * 0.35, cy + rx * 0.42);
+          ctx.bezierCurveTo(
+            rx * 0.45,
+            cy + rx * 0.14 + Math.sin(t * 5 + i) * 10,
+            -rx * 0.25,
+            cy - rx * 0.26 + Math.cos(t * 5 + i) * 10,
+            rx * 0.22,
+            cy - rx * 0.62
+          );
+          ctx.stroke();
+        }
+
+        vortexParticles.forEach((p) => {
+          const a = p.angle + t * p.speed * (0.5 + power * 2.2);
+          const spiralOffset = Math.sin(a * 0.9 + p.spiralPhase) * rx * 0.35;
+          const px = Math.cos(a) * rx * p.rad * 0.72 + spiralOffset * 0.45;
+          const py = cy + p.yOff * rx * 0.68 + Math.sin(a * 1.5) * rx * 0.2;
+
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = p.alpha * power;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      function drawThickGlassDome(rx, anim) {
+        ctx.save();
+        const dropY = (1 - anim) * -170;
+        const cy = -rx * 0.28 + dropY;
+        const r = rx * 1.02;
+        ctx.globalAlpha = Math.min(1, anim * 1.25);
+
+        // Толщина стеклянной стенки и внутренний рефлекс
+        const rim = ctx.createRadialGradient(0, cy, r * 0.68, 0, cy, r);
+        rim.addColorStop(0, 'rgba(255, 244, 212, 0)');
+        rim.addColorStop(0.8, 'rgba(220, 238, 246, 0.16)');
+        rim.addColorStop(0.94, 'rgba(245, 250, 255, 0.46)');
+        rim.addColorStop(1, 'rgba(190, 214, 226, 0.56)');
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(0, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Отражение окна мастерской на правом верхнем крае сферы
+        ctx.fillStyle = 'rgba(255, 252, 242, 0.46)';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.54, cy - r * 0.44, r * 0.14, r * 0.24, -0.52, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Основной дуговой блик слева
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.66)';
+        ctx.lineWidth = r * 0.05;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, cy, r * 0.83, Math.PI * 1.14, Math.PI * 1.44);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(240, 250, 255, 0.72)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, cy, r - 1, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFallingSandStream() {
+        if (fallingSand.length === 0) return;
+        ctx.save();
+        fallingSand.forEach((p) => {
+          ctx.fillStyle = '#f5ca74';
+          ctx.globalAlpha = p.life;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      function drawActiveHandTool(x, y, tool) {
+        ctx.save();
+        ctx.translate(x + 18, y - 42);
+        if (tool === 'sand') {
+          ctx.rotate(-0.45);
+          ctx.fillStyle = '#c79b5b';
+          ctx.strokeStyle = '#533312';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-12, -16);
+          ctx.quadraticCurveTo(0, -20, 12, -16);
+          ctx.lineTo(16, 12);
+          ctx.quadraticCurveTo(0, 18, -16, 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (tool === 'spatula') {
+          ctx.rotate(-0.2);
+          ctx.strokeStyle = '#6c3b18';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(14, -22);
+          ctx.lineTo(2, -4);
+          ctx.stroke();
+          ctx.fillStyle = '#e5b86e';
+          ctx.strokeStyle = '#5a3414';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-10, -4, 18, 12, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // =========================================================
+      // ГЛАВНЫЙ ЦИКЛ АНИМАЦИИ
+      // =========================================================
+      let lastTs = performance.now();
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        const t = now / 1000;
+
+        if (stage1Phase === 'scroll_open' && scrollLift < 1) {
+          scrollLift = Math.min(1, scrollLift + dt * 4);
+        }
+
+        zoom += (targetZoom - zoom) * Math.min(1, dt * 8);
+
+        if (basePlaced && baseAnim < 1) {
+          baseAnim = Math.min(1, baseAnim + dt * 3.8);
+        }
+
+        if (plaquePlaced && plaqueAnim < 1) {
+          plaqueAnim = Math.min(1, plaqueAnim + dt * 3.8);
+        }
+
+        if (domePlaced && domeDropAnim < 1) {
+          domeDropAnim = Math.min(1, domeDropAnim + dt * 2.4);
+        }
+
+        items.forEach((it) => {
+          if (it.type === 'tower' && it.hasBlades) {
+            const baseWind = stormPower > 0.05 ? 1.2 + stormPower * 5.2 : 0.35;
+            it.bladeVel = Math.max(0, (it.bladeVel || 0) - dt * 2.8);
+            it.bladeAngle = (it.bladeAngle || 0) + dt * (baseWind + it.bladeVel);
+          }
+        });
+
+        for (let i = fallingSand.length - 1; i >= 0; i--) {
+          const p = fallingSand[i];
+          p.life -= dt * 3.2;
+          p.y += (p.ty - p.y) * Math.min(1, dt * 14);
+          p.x += (p.tx - p.x) * Math.min(1, dt * 10);
+          if (p.life <= 0) fallingSand.splice(i, 1);
+        }
+
+        if (stage === 3 && stage3Mode === 'in_hands' && holdTransition < 1) {
+          holdTransition = Math.min(1, holdTransition + dt * 3.2);
+        }
+
+        if (shakePower > 0) {
+          shakePower = Math.max(0, shakePower - dt * 1.45);
+        }
+
+        if (stormPower > 0) {
+          stormPower = Math.max(0, stormPower - dt * 0.25);
+        }
+
+        ctx.clearRect(0, 0, W, H);
+
+        if (stage === 1) {
+          drawStage1(t);
+        } else {
+          drawWorkbenchAndGlobe(t);
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        resize();
+        initVortex();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
